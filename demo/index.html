@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Haus 3D – Vorschau</title>
+<meta name="claude:search" content="Vorschau einer Home-Assistant-Dashboard-Karte mit einem realistischen 3D-Modell eines Einfamilienhauses mit Satteldach, PV-Anlage, Carport und Einfahrt. Man wechselt zwischen Außenansicht, Erdgeschoss und Obergeschoss, schaltet Lampen per Tippen und simuliert Uhrzeit und Wetter. Darunter steht eine Zuordnungsliste, welche Lampe und welcher Rollladen wo im Modell sitzt.">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f151c;--panel:#18212b;--line:#26323f;--ink:#edf2f6;--mute:#9cabb9;--acc:#03a9f4;--lamp:#ffc857}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Outfit,Inter,sans-serif;font-weight:600;line-height:1.08;margin:0}
+h1{font-size:clamp(28px,4vw,42px)}h2{font-size:clamp(22px,3vw,30px);margin:0 0 12px}
+.w{max-width:1240px;margin:0 auto;padding:0 18px}
+header{padding:26px 0 14px}header p{margin:8px 0 0;color:var(--mute);max-width:68ch}
+haus-3d-card{display:block;border-radius:16px;overflow:hidden;border:1px solid var(--line)}
+.bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:14px 0 6px}
+.seg{display:flex;flex-wrap:wrap;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px}
+.seg button,.btn{font:inherit;font-size:15px;color:var(--ink);background:none;border:0;border-radius:9px;padding:0 13px;min-height:40px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--acc);color:#fff;font-weight:600}
+.btn{background:var(--panel);border:1px solid var(--line)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
+.time{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px 6px 4px 14px;flex:1 1 320px}
+.time input{flex:1;accent-color:var(--acc);min-height:40px}.time b{font-variant-numeric:tabular-nums;width:3.2em}
+.note{color:var(--mute);font-size:14px;margin:6px 0 0}
+section{padding-top:40px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:500;font-size:14px}
+td code{font-size:13px;color:#9fd3f3;overflow-wrap:anywhere}
+.grp td{background:var(--panel);font-weight:600;color:var(--lamp)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}.step p{margin:6px 0 0;color:var(--mute);font-size:15px}
+.n{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--acc);color:#fff;font-weight:700;font-size:14px}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:20px;min-width:min(340px,90vw)}
+dialog::backdrop{background:rgba(0,0,0,.5)}dialog h3{margin:0 0 4px;font-family:Outfit}dialog p{margin:0 0 14px;color:var(--mute)}
+dialog .row{display:flex;gap:8px;flex-wrap:wrap}
+footer{padding:40px 18px 50px;color:var(--mute);font-size:13px;max-width:1240px;margin:0 auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}.grp td{padding-inline-start:0}.grp td::before{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="w">
+<header>
+  <h1>Euer Haus in 3D – nach den echten Plänen</h1>
+  <p>Vorschau der Dashboard-Karte. Tippen schaltet eine Lampe, langes Drücken öffnet die Details. Tippen auf ein Fenster zeigt den Rollladen. Hier läuft alles mit einem simulierten Home Assistant.</p>
+</header>
+<haus-3d-card id="card"></haus-3d-card>
+<div class="bar">
+  <label class="time"><span>Uhrzeit</span><input id="hour" type="range" min="0" max="24" step="0.05" aria-label="Uhrzeit"><b id="hourTxt">--:--</b></label>
+  <button class="btn" id="now">Jetzt</button>
+</div>
+<div class="bar">
+  <div class="seg" id="wx" role="group" aria-label="Wetter">
+    <button data-w="sunny">Sonne</button><button data-w="partlycloudy">Heiter</button><button data-w="cloudy">Bewölkt</button><button data-w="rainy">Regen</button><button data-w="snowy">Schnee</button><button data-w="fog">Nebel</button><button data-w="lightning-rainy">Gewitter</button>
+  </div>
+  <div class="seg" role="group" aria-label="Rollläden"><button id="shOpen">Rollläden auf</button><button id="shClose">Rollläden zu</button><button id="shMix">Gemischt</button></div>
+</div>
+<p class="note">Lampen, Rollläden und Temperaturen zeigen den Stand aus eurem Home Assistant vom 19.12. abends. In der echten Karte kommen Sonne und Wetter live von sun.sun und weather.forecast_home.</p>
+
+<section>
+  <h2>Zuordnungsliste – bitte prüfen</h2>
+  <p class="note" style="margin:-4px 0 14px">So habe ich jede Lampe und jeden Rollladen ins Modell gesetzt. Sag mir einfach, welche Zeilen nicht stimmen.</p>
+  <div class="scroll"><table class="stack" id="map"><thead><tr><th>Name in Home Assistant</th><th>Entität</th><th>Position im Modell</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<section>
+  <h2>Installation über HACS</h2>
+  <div class="steps">
+    <div class="step"><span class="n">1</span><p>HACS öffnen, oben rechts das Menü, „Benutzerdefinierte Repositories“, die Repository-Adresse einfügen und als Typ „Dashboard“ wählen.</p></div>
+    <div class="step"><span class="n">2</span><p>„Haus 3D Card“ suchen und herunterladen. HACS trägt die Datei automatisch als Dashboard-Ressource ein.</p></div>
+    <div class="step"><span class="n">3</span><p>Im Dashboard „Karte hinzufügen“ und „Haus 3D“ wählen, oder manuell: <code>type: custom:haus-3d-card</code></p></div>
+    <div class="step"><span class="n">4</span><p>Für das Tablet am besten eine eigene Ansicht im Panel-Modus, dann füllt das Haus den ganzen Bildschirm.</p></div>
+  </div>
+</section>
+</div>
+<footer>Grundriss, Ansichten, Querschnitt und Lageplan aus den Bauantragsplänen. Möbel sind Platzhalter.</footer>
+
+<dialog id="dlg"><h3 id="dTitle"></h3><p id="dState"></p><div class="row" id="dBtns"></div><p style="margin:14px 0 0"><button class="btn" id="dClose">Schließen</button></p></dialog>
+
+<script type="module">
+import { LAMPS, OUTDOOR, OPENINGS, FLOORS } from './haus-3d-card.js';
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const NAMES = {"light.wohnzimmer_deckenlampe_wohnzimmer":"Deckenlampe Wohnzimmer","light.esszimmer_deckenlampe_esszimmer":"Deckenlampe Esszimmer","light.color_temperature_light_1":"Kücheninsel 2","light.color_temperature_light_2":"Kücheninsel 1","light.kuche_lightstripe_kuche":"Lightstripe Küche","light.flur_licht_diele":"Licht Diele","light.flur_licht_haustur":"Licht Haustür","light.gastebad_licht_gastebad_1":"Licht Gästebad 1","light.gastebad_licht_gastebad_2":"Licht Gästebad 2","light.gastebad_licht_gastebad_3":"Licht Gästebad 3","light.gastebad_spiegel":"Spiegel Gästebad","light.badezimmer_dusche":"Dusche","light.badezimmer_eingang_bad":"Eingang Bad","light.badezimmer_fenster_bad":"Fenster Bad","light.badezimmer_spiegel_og":"Spiegel OG","light.badezimmer_toilette":"Toilette","light.schlafzimmer_nachttischlicht":"Nachttischlicht","light.hue_essential_spot_1":"Terrasse vorne Dach","light.hue_essential_spot_2":"Terrasse hinten Dach","light.hue_essential_spot_3":"Terrasse Mitte Dach","light.hue_essential_spot_4":"Terrasse Mitte Boden","light.hue_essential_spot_5":"Terrasse hinten Boden","light.hue_essential_spot_6":"Terrasse vorne Boden","light.einfahrt_einfahrt_vorne_dach":"Einfahrt vorne Dach","light.einfahrt_einfahrt_vorne_boden":"Einfahrt vorne Boden","light.einfahrt_einfahrt_mitte_dach":"Einfahrt Mitte Dach","light.einfahrt_einfahrt_mitte_boden":"Einfahrt Mitte Boden","light.einfahrt_einfahrt_hinten_dach":"Einfahrt hinten Dach","light.einfahrt_einfahrt_hinten_boden":"Einfahrt hinten Boden"};
+for (let i = 1; i <= 6; i++) NAMES[`light.kuche_kuchenlicht_${i}`] = `Küchenlicht ${i}`;
+NAMES['light.festavia_string_lights_1'] = 'Sitzfenster (Festavia)';
+for (let i = 1; i <= 6; i++) NAMES[`switch.treppe_stufe_${i}`] = `Treppe Stufe ${i}`;
+const COVER_NAMES = {};
+const ON = new Set(['light.esszimmer_deckenlampe_esszimmer','light.color_temperature_light_1','light.color_temperature_light_2','light.kuche_lightstripe_kuche','light.festavia_string_lights_1',...OUTDOOR.map(o=>o.id)]);
+const UNAV = new Set(['light.badezimmer_toilette','light.gastebad_licht_gastebad_1','light.gastebad_licht_gastebad_2','light.gastebad_licht_gastebad_3']);
+const BRI = { 'light.einfahrt_einfahrt_vorne_dach': 51, 'light.festavia_string_lights_1': 118 };
+const states = {};
+const put = (id, state, attributes) => { states[id] = { entity_id: id, state, attributes }; };
+for (const id of [...LAMPS.map(l => l.id), ...OUTDOOR.map(o => o.id)]) {
+  const fest = id.includes('festavia');
+  put(id, UNAV.has(id) ? 'unavailable' : ON.has(id) ? 'on' : 'off', { friendly_name: NAMES[id] || id, brightness: BRI[id] ?? (fest ? 118 : 255), rgb_color: fest ? [255, 207, 120] : [255, 172, 96] });
+}
+const coverRows = [];
+for (const o of OPENINGS) for (const [i, id] of (o.covers || []).entries()) {
+  const nm = id.replace('cover.rollladen_', '').replace(/_/g, ' ').replace('kuche', 'Küche').replace('buro', 'Büro').replace('gastezimmer', 'Gästezimmer').replace('gastebad', 'Gästebad').replace(/\b\w/g, c => c.toUpperCase()).replace('Og', 'OG');
+  COVER_NAMES[id] = nm; put(id, 'closed', { friendly_name: nm, current_position: 0 });
+  const fl = o.y[0] > 3 ? 'OG' : 'EG', side = { se: 'Terrassenseite (Ost)', nw: 'Einfahrtseite (West)', ne: 'Giebel zum Carport (Nord)', sw: 'Giebel zur Straße (Süd)' }[o.side];
+  const room = FLOORS.flatMap(f => f.rooms).find(r => r.id === o.room)?.name;
+  const kind = { hsa: o.covers.length > 1 ? `Schiebetür, ${i ? 'rechte' : 'linke'} Hälfte` : 'Schiebetür', fix: 'Sitzfenster', tgs: 'Tür Technikraum', tall: 'hohes Giebelfenster', win2: 'zweiflügeliges Fenster', win: 'Fenster' }[o.kind];
+  coverRows.push([nm, id, `${fl}, ${room}: ${kind}, ${side}`]);
+}
+const TEMPS = { 'climate.wohnzimmer_proxon_wohnen': 21.6, 'climate.flur_proxon_diele': 21.2, 'climate.buro_proxon_kind_2': 21.5, 'climate.organisation_proxon_kind_1': 19.7, 'climate.schlafzimmer_proxon_schlafen': 18.7 };
+for (const [id, t] of Object.entries(TEMPS)) put(id, 'auto', { current_temperature: t, friendly_name: id });
+put('media_player.tv_samsung', 'off', { friendly_name: 'TV Samsung' });
+put('weather.forecast_home', 'cloudy', { temperature: 9.3, temperature_unit: '°C', friendly_name: 'Home' });
+
+const card = $('#card');
+card.setConfig({ height: 'min(72vh,680px)' });
+let hass;
+const push = () => { hass = { states: { ...states }, callService }; card.hass = hass; };
+function callService(domain, service, data) {
+  const id = data.entity_id, s = states[id]; if (!s) return;
+  if (domain === 'light' || domain === 'switch') states[id] = { ...s, state: service === 'turn_on' || (service === 'toggle' && s.state !== 'on') ? 'on' : 'off' };
+  if (domain === 'cover') { const p = service === 'open_cover' ? 100 : service === 'close_cover' ? 0 : service === 'set_cover_position' ? data.position : s.attributes.current_position; states[id] = { ...s, state: p ? 'open' : 'closed', attributes: { ...s.attributes, current_position: p } }; }
+  push(); if (dlg.open) showInfo(id);
+}
+
+// Sonnenstand (vereinfachte Formel)
+function sunPos(date, lat = 51.2, lon = 10.4) {   // Deutschland-Mitte, nur für die Vorschau
+  const r = Math.PI / 180, d = date / 86400000 + 2440587.5 - 2451545;
+  const g = (357.529 + 0.98560028 * d) % 360, q = (280.459 + 0.98564736 * d) % 360;
+  const L = (q + 1.915 * Math.sin(g * r) + 0.02 * Math.sin(2 * g * r)) % 360, e = 23.439 - 0.00000036 * d;
+  const ra = Math.atan2(Math.cos(e * r) * Math.sin(L * r), Math.cos(L * r)) / r, dec = Math.asin(Math.sin(e * r) * Math.sin(L * r)) / r;
+  const gmst = (18.697374558 + 24.06570982441908 * d) % 24, ha = (((gmst * 15 + lon - ra) % 360) + 540) % 360 - 180;
+  const el = Math.asin(Math.sin(lat * r) * Math.sin(dec * r) + Math.cos(lat * r) * Math.cos(dec * r) * Math.cos(ha * r)) / r;
+  const az = (Math.atan2(Math.sin(ha * r), Math.cos(ha * r) * Math.sin(lat * r) - Math.tan(dec * r) * Math.cos(lat * r)) / r + 180) % 360;
+  return { el, az };
+}
+const fmt = h => { const m = Math.round(h * 60) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+const hourEl = $('#hour'), hourTxt = $('#hourTxt');
+function setHour(h) {
+  hourEl.value = h; hourTxt.textContent = fmt(h);
+  const d = new Date(); d.setHours(0, 0, 0, 0); const p = sunPos(new Date(d.getTime() + h * 3600000));
+  put('sun.sun', p.el > 0 ? 'above_horizon' : 'below_horizon', { elevation: +p.el.toFixed(2), azimuth: +p.az.toFixed(2) }); push();
+}
+hourEl.addEventListener('input', () => setHour(+hourEl.value));
+$('#now').addEventListener('click', () => { const d = new Date(); setHour(d.getHours() + d.getMinutes() / 60); });
+const setW = w => { states['weather.forecast_home'] = { ...states['weather.forecast_home'], state: w }; document.querySelectorAll('#wx button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.w === w))); push(); };
+$('#wx').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setW(b.dataset.w); });
+const allCovers = p => { for (const id of Object.keys(COVER_NAMES)) states[id] = { ...states[id], state: p ? 'open' : 'closed', attributes: { ...states[id].attributes, current_position: p } }; push(); };
+$('#shOpen').addEventListener('click', () => allCovers(100));
+$('#shClose').addEventListener('click', () => allCovers(0));
+$('#shMix').addEventListener('click', () => { const v = [100, 50, 25, 75, 0, 60, 30]; Object.keys(COVER_NAMES).forEach((id, i) => { const p = v[i % v.length]; states[id] = { ...states[id], state: p ? 'open' : 'closed', attributes: { ...states[id].attributes, current_position: p } }; }); push(); });
+
+// Ersatz für den Details-Dialog von Home Assistant
+const dlg = $('#dlg');
+function showInfo(id) {
+  const s = states[id]; $('#dTitle').textContent = s.attributes.friendly_name || id;
+  const cov = id.startsWith('cover.');
+  $('#dState').textContent = cov ? `Position ${s.attributes.current_position} %` : s.state === 'unavailable' ? 'Nicht erreichbar' : s.state === 'on' ? 'An' : 'Aus';
+  $('#dBtns').innerHTML = cov ? `<input type="range" id="dPos" min="0" max="100" step="5" value="${s.attributes.current_position}" style="width:100%"><button class="btn" data-s="open_cover">Öffnen</button><button class="btn" data-s="close_cover">Schließen</button>` : s.state === 'unavailable' ? '' : '<button class="btn" data-s="toggle">Umschalten</button>';
+  dlg.dataset.id = id; if (!dlg.open) dlg.showModal();
+}
+card.addEventListener('hass-more-info', e => showInfo(e.detail.entityId));
+$('#dBtns').addEventListener('click', e => { const b = e.target.closest('button'); if (b) callService(dlg.dataset.id.split('.')[0], b.dataset.s, { entity_id: dlg.dataset.id }); });
+$('#dBtns').addEventListener('change', e => { if (e.target.id === 'dPos') callService('cover', 'set_cover_position', { entity_id: dlg.dataset.id, position: +e.target.value }); });
+$('#dClose').addEventListener('click', () => dlg.close());
+
+// Zuordnungsliste
+const rows = [];
+const grp = t => `<tr class="grp"><td colspan="3">${esc(t)}</td></tr>`;
+const row = (n, id, w) => `<tr><td>${esc(n)}</td><td><code>${esc(id)}</code></td><td>${esc(w)}</td></tr>`;
+let html = grp('Lampen Erdgeschoss') + LAMPS.filter(l => l.f === 'eg').map(l => row(NAMES[l.id], l.id, l.where)).join('');
+html += grp('Lampen Obergeschoss') + LAMPS.filter(l => l.f === 'og').map(l => row(NAMES[l.id], l.id, l.where)).join('');
+html += grp('Außenleuchten (Auslass vorne = Straße, hinten = Carport)') + OUTDOOR.map(o => row(NAMES[o.id], o.id, o.where)).join('');
+html += grp('Rollläden') + coverRows.map(r => row(...r)).join('');
+$('#map tbody').innerHTML = html;
+const exportRows = [...LAMPS, ...OUTDOOR].map(l => ({ Name: NAMES[l.id], 'Entität': l.id, Position: l.where })).concat(coverRows.map(r => ({ Name: r[0], 'Entität': r[1], Position: r[2] })));
+addEventListener('claude:export', e => e.detail.setRows('#map', exportRows));
+
+setW('cloudy');
+const n = new Date(); setHour(n.getHours() + n.getMinutes() / 60);
+}
+</script>
+</body>
+</html>

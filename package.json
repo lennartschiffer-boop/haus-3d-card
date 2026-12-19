@@ -1,0 +1,18 @@
+{
+  "name": "haus-3d-card",
+  "version": "0.1.0",
+  "description": "",
+  "scripts": {
+    "build": "esbuild src/card.js --bundle --format=esm --minify --target=es2020 --outfile=dist/haus-3d-card.js && cp dist/haus-3d-card.js demo/"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0"
+  },
+  "private": true
+}
